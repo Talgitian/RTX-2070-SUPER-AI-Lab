@@ -41,6 +41,6 @@ The script recomputes throughput changes, average board power and memory clock d
 
 ## Scope
 
-Independent community measurements using the stock NVIDIA driver. No model weights, drivers or executables are distributed. No affiliation with NVIDIA. The experiment was inspired by [this discussion of GPU power states](https://www.youtube.com/watch?v=7QZ7DuR8fdc&t=403s).
+Independent community measurements using the stock NVIDIA driver. No model weights, drivers or executables are distributed. No affiliation with NVIDIA. The experiment was inspired by a video about GPU power states during local AI inference.
 
 To contribute a replication, open an issue with the hardware, software versions, offload settings, run order, benchmark output and sanitized telemetry. Particularly useful follow-ups would alternate E/J/J/E, mark phase boundaries and capture end-to-end latency.
