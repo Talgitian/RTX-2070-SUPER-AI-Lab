@@ -77,7 +77,9 @@ The published runs used zero core and memory offsets with the unlocker disabled.
 
 ### ⚠️ Unlocker comparison protocol
 
-The [upstream project](https://github.com/physicsdolphin/nv-uefi-unlocker/blob/HEAD/README.en.md) lists a desktop RTX 2070 SUPER with PCI ID `10DE:1E84`. It reports 56.06 FP16 TFLOPS at PCIe x16 without a matched locked run. That figure is an external observation. The question here is whether a change in tensor throughput translates into faster inference on the same machine.
+✅ **Prior measurement by Talgitian.** In [Discussion #197](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/197), I reported **56.06 FP16 TFLOPS** for a 4096 × 4096 matrix multiplication on my RTX 2070 SUPER at PCIe x16 with nv-uefi-unlocker v2.1.10. The earlier x8 run reached 55.63 TFLOPS. The [upstream project](https://github.com/physicsdolphin/nv-uefi-unlocker/blob/HEAD/README.en.md) cites this result alongside a [separate report by jurgensmokedayz-max](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/174).
+
+⚠️ **Matched comparison pending.** Both PCIe runs used the unlocker. To isolate its effect on tensor throughput and LLM inference, repeat the measurements with the unlocker off and on at the same PCIe link width.
 
 | Check | What to record |
 |---|---|
