@@ -75,6 +75,18 @@ A check mark means the test ran successfully, regardless of whether performance 
 
 The published runs used zero core and memory offsets with the unlocker disabled. Runs E and J set a GPU clock floor. Neither run measures an overclocking or unlocker gain.
 
+### ⚠️ Unlocker comparison protocol
+
+The [upstream project](https://github.com/physicsdolphin/nv-uefi-unlocker/blob/HEAD/README.en.md) lists a desktop RTX 2070 SUPER with PCI ID `10DE:1E84`. It reports 56.06 FP16 TFLOPS at PCIe x16 without a matched locked run. That figure is an external observation. The question here is whether a change in tensor throughput translates into faster inference on the same machine.
+
+| Check | What to record |
+|---|---|
+| ⚠️ State verification | Record tool version and in-OS diagnostic status for each boot. Exclude ambiguous states from the paired comparison. |
+| ⚠️ Matched settings | Hold PCIe generation and width under load, driver, power limit, cooling and software builds constant. Use zero offsets, automatic clocks, the original driver profile and no keepalive. |
+| ⚠️ Compute | Repeat the same matrix workload at 2048 and 4096 with FP16 inputs. Record accumulation precision, verify outputs and include FP32 as a control. |
+| ⚠️ Inference | Repeat Qwen and Inkling with the settings in [Methods](METHODS.md). Report prompt and generation rates separately, alongside total request time. |
+| ⚠️ Repeatability | Use at least two independent boots per state in an off/on/on/off sequence. Keep warm-up and run order consistent. Report each boot separately, including crashes or display failures. |
+
 ## Share a replication
 
 [Submit a benchmark report](https://github.com/Talgitian/RTX-2070-SUPER-AI-Lab/issues/new?template=replication.md). Runs with no improvement are useful too. Please include the driver, model, offload settings and run order. Remove private paths and device identifiers before uploading logs.
