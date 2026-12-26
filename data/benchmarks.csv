@@ -1,0 +1,12 @@
+run,model,ngl,power_mode,force_p2,core_range_mhz,keepalive,pp512,pp_sd,tg128,tg_sd
+A,Qwen,99,optimal,on,auto,off,1618.32,17.42,62.95,2.50
+B,Qwen,99,maximum,on,auto,off,1801.32,6.04,65.57,0.06
+C,Qwen,99,optimal,off,auto,off,1808.87,8.13,67.04,0.08
+D,Qwen,99,maximum,off,auto,off,1725.86,74.20,66.63,0.10
+E,Qwen,99,optimal,off,1500-2130,off,1805.70,17.33,66.65,0.08
+A,Inkling,12,optimal,on,auto,off,119.99,3.33,4.57,0.18
+B,Inkling,12,maximum,on,auto,off,109.93,1.34,4.33,0.07
+C,Inkling,12,optimal,off,auto,off,109.72,1.47,4.47,0.14
+D,Inkling,12,maximum,off,auto,off,102.68,2.64,4.04,0.09
+E,Inkling,12,optimal,off,1500-2130,off,103.86,1.21,4.89,0.11
+J,Inkling,12,optimal,off,1500-2130,32MiB-2ms,65.17,4.71,5.23,0.43

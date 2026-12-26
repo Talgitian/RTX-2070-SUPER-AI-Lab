@@ -1,0 +1,9 @@
+*.gguf
+*.exe
+*.dll
+*.dmp
+*.log
+.env
+.venv/
+__pycache__/
+raw/
