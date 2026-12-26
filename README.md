@@ -92,3 +92,10 @@ The published runs used zero core and memory offsets with the unlocker disabled.
 ## Share a replication
 
 [Submit a benchmark report](https://github.com/Talgitian/RTX-2070-SUPER-AI-Lab/issues/new?template=replication.md). Runs with no improvement are useful too. Please include the driver, model, offload settings and run order. Remove private paths and device identifiers before uploading logs.
+
+## Licensing
+
+- **Python scripts** · [MIT License](scripts/LICENSE)
+- **Datasets, charts and documentation** · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+See [license scope and suggested attribution](LICENSE.md) for reuse details.
