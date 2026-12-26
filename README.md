@@ -2,9 +2,13 @@
 
 > How much AI performance can we still extract from a 2019 consumer GPU?
 
-How much does GPU downclocking matter for local LLM inference on an 8 GB RTX 2070 SUPER?
+![Platform](https://img.shields.io/badge/Windows-11-2563eb) ![VRAM](https://img.shields.io/badge/VRAM-8_GB-087b62) ![Status](https://img.shields.io/badge/Results-exploratory-925408)
 
-**The answer depended on the workload.** On Inkling with 12 GPU layers, adding a 32 MiB CUDA keepalive to a GPU clock floor raised generation throughput from 4.89 to 5.23 tokens/s. Prompt throughput fell from 103.86 to 65.17 tokens/s. Mean GPU power in two selected 90-second windows rose from 16.62 to 36.90 W.
+[Results](#results) · [Reproduce the runs](METHODS.md) · [Check the numbers](#check-the-numbers) · [Roadmap](#roadmap)
+
+**Faster generation can still mean a longer wait.** In our Inkling test, a background CUDA workload increased generation speed by 6.95% but slowed prompt processing by 37.25%. For a 512-token prompt and a 128-token answer, the estimated total went from 31.1 to 32.3 seconds.
+
+We compared a 1500 MHz GPU clock floor alone (E) with the same floor plus a 32 MiB CUDA keepalive (J). Mean GPU power in selected 90-second windows rose from 16.62 to 36.90 W.
 
 ![Inkling throughput and GPU power with and without a background CUDA workload](comparison.svg)
 
@@ -12,7 +16,7 @@ These are exploratory measurements from one Windows desktop. Each configuration 
 
 ## Results
 
-PP measures prompt processing over 512 tokens. TG measures generation over 128 tokens. All rates are tokens/s. Each pair of columns uses a different model and GPU layer count.
+PP measures prompt processing over 512 tokens. TG measures generation over 128 tokens. All rates are tokens/s. We requested 99 GPU layers for Qwen3.5-9B and 12 for Inkling-2-Mini (26.07B parameters).
 
 | Run | Power mode | Force P2 | GPU range (MHz) | Qwen PP | Qwen TG | Inkling PP | Inkling TG |
 |---|---|---|---|---:|---:|---:|---:|
@@ -43,4 +47,13 @@ The script recomputes throughput changes, average board power and memory clock d
 
 Independent community measurements using the stock NVIDIA driver. No model weights, drivers or executables are distributed. No affiliation with NVIDIA. The experiment was inspired by a video about GPU power states during local AI inference.
 
-To contribute a replication, open an issue with the hardware, software versions, offload settings, run order, benchmark output and sanitized telemetry. Particularly useful follow-ups would alternate E/J/J/E, mark phase boundaries and capture end-to-end latency.
+## Roadmap
+
+1. **Repeat E and J.** Run E/J/J/E in separate processes with identical warm-up and timestamp each phase. Report variation between runs.
+2. **Measure time and energy per request.** Use fixed prompts and response lengths. Integrate GPU power over each request and compare against elapsed time.
+3. **Vary GPU offload.** Record the actual layer count and peak VRAM as well as the requested layer count.
+4. **Test a generation-only keepalive.** Compare it with both E and J to see whether prompt processing recovers.
+
+## Share a replication
+
+[Submit a benchmark report](https://github.com/Talgitian/RTX-2070-SUPER-AI-Lab/issues/new?template=replication.md). Runs with no improvement are useful too. Please include the driver, model, offload settings and run order. Remove private paths and device identifiers before uploading logs.
