@@ -49,12 +49,29 @@ Independent community measurements using the stock NVIDIA driver. No model weigh
 
 ## Roadmap
 
-1. **Repeat E and J.** Run E/J/J/E in separate processes with identical warm-up and timestamp each phase. Report variation between runs.
-2. **Measure time and energy per request.** Use fixed prompts and response lengths. Integrate GPU power over each request and compare against elapsed time.
-3. **Vary GPU offload.** Record the actual layer count and peak VRAM as well as the requested layer count.
-4. **Test a generation-only keepalive.** Compare it with both E and J to see whether prompt processing recovers.
-5. **GPU core and VRAM overclocking with MSI Afterburner.** The RTX 2070 SUPER has already been overclocked with Afterburner outside this benchmark series. Compare core-only, memory-only and combined offsets against the same zero-offset baseline. Record sustained clocks, throughput, power, hotspot temperature and stability.
-6. **NVIDIA GPU unlocker (nv-uefi-unlocker).** Document the tool version and verify which limits actually change on this card. Compare disabled and enabled runs at zero clock offsets with the same driver, model and GPU layer count. Report any stability issues alongside performance and power measurements.
+✅ Completed · ⚠️ Pending · ❌ Failed or unsupported on this system
+
+A check mark means the test ran successfully, regardless of whether performance improved.
+
+### Test status
+
+| Status | Experiment | Outcome |
+|---|---|---|
+| ✅ | Stock baseline (A) | Measured Qwen and Inkling throughput. |
+| ✅ | Power management and CUDA Force P2 (B–D) | Compared three driver profiles against the baseline. |
+| ✅ | GPU clock floor (E) | Verified a 1500 MHz minimum in the recorded samples. |
+| ❌ | Direct VRAM clock lock | The driver rejected `nvidia-smi -lmc` on this RTX 2070 SUPER. |
+| ✅ | CUDA keepalive sweeps (H–I) | Completed 14 stages across two sweeps, including repeats. |
+| ✅ | GPU clock floor with keepalive (J) | Measured faster generation and slower prompt processing on Inkling. |
+
+### Planned experiments
+
+1. ⚠️ **Repeat E and J.** Run E/J/J/E in separate processes with identical warm-up and timestamp each phase. Report variation between runs.
+2. ⚠️ **Measure time and energy per request.** Use fixed prompts and response lengths. Integrate GPU power over each request and compare against elapsed time.
+3. ⚠️ **Vary GPU offload.** Record the actual layer count and peak VRAM as well as the requested layer count.
+4. ⚠️ **Test a generation-only keepalive.** Compare it with both E and J to see whether prompt processing recovers.
+5. ⚠️ **GPU core and VRAM overclocking with MSI Afterburner.** The RTX 2070 SUPER has already been overclocked with Afterburner outside this benchmark series. Compare core-only, memory-only and combined offsets against the same zero-offset baseline. Record sustained clocks, throughput, power, hotspot temperature and stability.
+6. ⚠️ **NVIDIA GPU unlocker (nv-uefi-unlocker).** Document the tool version and verify which limits actually change on this card. Compare disabled and enabled runs at zero clock offsets with the same driver, model and GPU layer count. Report any stability issues alongside performance and power measurements.
 
 The published runs used zero core and memory offsets with the unlocker disabled. Runs E and J set a GPU clock floor. Neither run measures an overclocking or unlocker gain.
 
