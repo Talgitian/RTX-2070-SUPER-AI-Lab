@@ -4,13 +4,17 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-2563eb) ![VRAM](https://img.shields.io/badge/VRAM-8_GB-087b62) ![Status](https://img.shields.io/badge/Results-exploratory-925408)
 
-[Results](#results) · [Original experiment](#original-experiment) · [Methods](METHODS.md) · [Check the numbers](#check-the-numbers) · [Roadmap](#roadmap)
+[Compute](#results) · [Inference](#inference) · [Original experiment](#original-experiment) · [Methods](METHODS.md) · [Roadmap](#roadmap)
 
-**15% more streaming multiprocessors. Would you notice the difference?** For a 512-token prompt and a 128-token reply, Qwen saved an estimated **31 ms**. Inkling generated text faster but took **0.39 seconds longer** to finish.
+**Up to 84% higher FP16 throughput. How much faster did the RTX 2070 SUPER generate text?**
+
+At 2048 × 2048, median FP16 throughput rose from **34.90 to 64.27 TFLOPS**. In a separate 15-minute mixed test, the median for FP16 steps rose **67.45%**. Yet Qwen generated only **0.40%** more tokens per second on profile A. For a 512-token prompt and a 128-token reply, that profile saved an estimated **31 ms** overall.
 
 ## Results
 
-**30 December 2026 · Stock vs. unlocked** · Each chart compares the same settings on both boots. We chose the profile with the shortest estimated time for each model. The same profile won on both boots.
+**30 December 2026 · Stock vs. nv-uefi-unlocker v2.3.0-rc5**
+
+![Median FP16 gains for 2048, 4096 and 8192 square matrices were 84.16%, 67.89% and 75.09%.](compute.svg)
 
 | GPU state | Streaming multiprocessors | BAR1 window | VRAM | Power limit |
 |---|---:|---:|---:|---:|
@@ -18,6 +22,38 @@
 | M2 · Unlocked (RC5) | 46 | 8192 MiB | 8 GiB | 215 W |
 
 The CPU can directly access mapped GPU memory over PCIe through [BAR1](https://docs.nvidia.com/nsight-systems/pdf/UserGuide.pdf#page=214). The unlocked window covers the full 8 GiB. We measured the window size, but how much llama.cpp used it remains unknown.
+
+### Matrix multiplication
+
+TFLOPS measure trillions of floating-point operations per second. The largest relative gain came at 2048, while the highest absolute FP16 throughput came at 8192. FP32 gains were smaller at every size.
+
+| Square matrix | FP16 stock → unlocked | Change | FP32 stock → unlocked | Change |
+|---|---:|---:|---:|---:|
+| 2048 × 2048 | 34.900 → 64.273 | +84.16% | 9.127 → 9.785 | +7.21% |
+| 4096 × 4096 | 39.192 → 65.799 | +67.89% | 9.229 → 10.320 | +11.82% |
+| 8192 × 8192 | 39.589 → 69.315 | +75.09% | 9.135 → 10.485 | +14.78% |
+
+[Median TFLOPS by precision and size](data/compute-matrix.csv) · Stock medians come from the console report at three decimals. Unlocked medians come from the benchmark JSON. Both used PyTorch 2.14.1+cu130.
+
+### Did the gain hold over 15 minutes?
+
+Both runs alternated FP16 and FP32. Each completed 62 accuracy checks and reported PASS.
+
+| Metric | Stock | Unlocked | Change |
+|---|---:|---:|---:|
+| FP16 median (TFLOPS) | 38.639 | 64.702 | +67.45% |
+| FP32 median (TFLOPS) | 9.125 | 10.200 | +11.78% |
+| Mean sampled GPU power | 197.66 W | 194.53 W | −3.13 W |
+| Mean sampled GPU clock | 1933 MHz | 1784 MHz | −149 MHz |
+| Peak GPU temperature | 49.3 °C | 50.5 °C | +1.2 °C |
+
+The power figures cover the **whole mixed run** at a 215 W limit with fans set to 80%. They cannot establish FP16 energy efficiency. The [stock](data/compute-stock.csv) and [unlocked](data/compute-unlocked.csv) traces contain 715 and 982 samples. The table uses the console summaries. Rounding each CSV sample before calculating the median gives 38.6395 TFLOPS for stock FP16.
+
+## Inference
+
+**Why did the FP16 gain translate into such a small change in output speed?** The matrix test exercises dense arithmetic. Our quantized llama.cpp workloads also depend on data movement, kernel selection and CPU work. These are possible explanations. We did not isolate them or the individual unlocker features.
+
+The charts compare identical settings across boots. For each model, the same profile gave the shortest estimated response time in both states. These inference runs used automatic fan control.
 
 ### Qwen3.5-9B
 
@@ -106,6 +142,8 @@ One explanation is that the helper kept memory clocks high during generation. Th
 
 ## Check the numbers
 
+Run `python scripts/plot_compute.py` to reproduce the matrix deltas, redraw the FP16 chart and summarize the two stability traces. [Reporting checklist for future updates](REPORTING.md).
+
 Run from the repository root with Python 3.9 or later. The analysis uses only the standard library and works without a GPU.
 
 ```sh
@@ -139,10 +177,12 @@ Independent community measurements using the stock NVIDIA driver. No model weigh
 
 ### Planned experiments
 
-**Next up** · Repeat Inkling E and J. The unusually slow M1-J prompt result deserves a separate check before drawing conclusions about the unlock.
+**Compute follow-up** · Repeat both precisions at all three matrix sizes across independent boots. Log kernel selection and accumulation precision. Where supported, vary SM count, BAR1 and the SS setting individually. Compare the same boots on llama.cpp, then test a GPU-resident FP16 workload.
+
+**Inference follow-up** · Repeat Inkling E and J. The unusually slow M1-J prompt result deserves a separate check before drawing conclusions about the unlock.
 
 <details>
-<summary>Six experiments and the comparison protocol</summary>
+<summary>Inference experiments and comparison protocol</summary>
 
 
 1. **Repeat Inkling E and J on M1 first.** Use E/J/J/E in fresh processes, then reverse the order. Run one block with automatic fans and one at 80%, alternating block order across boots. Match warm-up, starting temperature and offload. Record ambient temperature, fan RPM, hotspot, CPU load, background activity and helper start/stop times. Mark PP and TG boundaries and report memory clock distributions per phase. Repeat on M2.
