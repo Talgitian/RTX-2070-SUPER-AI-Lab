@@ -4,19 +4,74 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-2563eb) ![VRAM](https://img.shields.io/badge/VRAM-8_GB-087b62) ![Status](https://img.shields.io/badge/Results-exploratory-925408)
 
-[Results](#results) · [Reproduce the runs](METHODS.md) · [Check the numbers](#check-the-numbers) · [Roadmap](#roadmap)
+[Results](#results) · [Original experiment](#original-experiment) · [Methods](METHODS.md) · [Check the numbers](#check-the-numbers) · [Roadmap](#roadmap)
 
-**Faster generation can still mean a longer wait.** In our Inkling test, a background CUDA workload increased generation speed by 6.95% but slowed prompt processing by 37.25%. For a 512-token prompt and a 128-token answer, the estimated total went from 31.1 to 32.3 seconds.
+**15% more streaming multiprocessors. Would you notice the difference?** For a 512-token prompt and a 128-token reply, Qwen saved an estimated **31 ms**. Inkling generated text faster but took **0.39 seconds longer** to finish.
 
-We compared a 1500 MHz GPU clock floor alone (E) with the same floor plus a 32 MiB CUDA keepalive (J). Mean GPU power in selected 90-second windows rose from 16.62 to 36.90 W.
+## Results
+
+**30 December 2026 · Stock vs. unlocked** · Each chart compares the same settings on both boots. We chose the profile with the shortest estimated time for each model. The same profile won on both boots.
+
+| GPU state | Streaming multiprocessors | BAR1 window | VRAM | Power limit |
+|---|---:|---:|---:|---:|
+| M1 · Stock | 40 | 256 MiB | 8 GiB | 215 W |
+| M2 · Unlocked (RC5) | 46 | 8192 MiB | 8 GiB | 215 W |
+
+The CPU can directly access mapped GPU memory over PCIe through [BAR1](https://docs.nvidia.com/nsight-systems/pdf/UserGuide.pdf#page=214). The unlocked window covers the full 8 GiB. We measured the window size, but how much llama.cpp used it remains unknown.
+
+### Qwen3.5-9B
+
+**The prompt was 9.07% faster to process. Output speed changed by just 0.40%.** Generating the reply accounted for about 87% of the baseline wait, leaving little room for a faster prompt to change the total.
+
+![Qwen A, stock to unlocked. Prompt 1834.71 to 2001.15 tokens/s, generation 66.36 to 66.63 tokens/s, estimated time 2.208 to 2.177 seconds.](qwen-inference.svg)
+
+### Inkling-2-Mini
+
+**Faster generation can still mean a longer wait.** The unlocked GPU saved about 0.26 seconds generating the reply. Processing the prompt took 0.65 seconds longer, more than offsetting that gain.
+
+![Inkling E, stock to unlocked. Prompt 104.39 to 92.16 tokens/s, generation 5.66 to 5.73 tokens/s, estimated time 27.521 to 27.913 seconds.](inkling-inference.svg)
+
+**Reading the charts** · PP measures input tokens processed per second. TG measures output tokens generated per second. Estimated time is `512 / PP + 128 / TG`, excluding model loading. The two phases were timed separately. Power and temperature include startup. Qwen A had 50 stock samples and 30 unlocked samples, so the means cannot establish energy per reply.
+
+### How much did tuning alone save?
+
+| Model | Stock defaults (M1-A) | Fastest stock | Fastest unlocked | Time saved vs. defaults |
+|---|---:|---:|---:|---:|
+| Qwen | 2.208 s | 2.208 s · A | **2.177 s · A** | 1.40% |
+| Inkling | 30.378 s | **27.521 s · E** | 27.913 s · E | 8.11% |
+
+The last column compares the fastest unlocked run with M1-A. On Inkling, changing the profile from A to E **on stock hardware alone saved 2.86 seconds**. Switching both profile and GPU state saved 2.47 seconds. Both profiles use Optimal power and no keepalive.
+
+One boot per state and five internal repeats per phase make these exploratory results. [All profiles and run details](M1-M2.md) · [Benchmark CSV](data/m1-m2-benchmarks.csv) · [GPU telemetry](data/m1-m2-telemetry.csv)
+
+<details>
+<summary>Test setup and cooling changes</summary>
+
+### What changed since the first experiment?
+
+The first experiment asked whether keeping the GPU active between bursts helped inference. We repeated those profiles after servicing the card, then compared two GPU configurations. We ran M2 first and M1 second.
+
+- **Cooling** — After observing high GPU temperatures, we applied fresh thermal paste to the GPU and replaced the backplate thermal pads. The rest of the cooling system is original. Both inference retests used automatic fan control.
+- **CPU and RAM** — Unchanged (i7-7700K at a 4.7 GHz target, 32 GB DDR4-3200 with XMP).
+- **Software** — NVIDIA 621.47 and llama.cpp CUDA build 12977 (`1579b0254`) were common to both series. The benchmark requested 99 GPU layers for Qwen and 12 for Inkling.
+- **Model size** — Qwen's roughly 5.2 GiB file fits within the card's capacity. Inkling's roughly 15.4 GiB file requires a split workload on this setup. CPU and system memory performance can therefore influence Inkling. The larger BAR1 aperture adds no VRAM.
+
+Use M1 as the baseline for M2. SM count and BAR1 changed together, so this comparison cannot assign a gain to either one individually. The historical series helps identify which tuning effects survived the retest.
+
+We booted nv-uefi-unlocker v2.3.0-rc5 for M2. Both states used zero core and memory offsets.
+
+</details>
+
+## Original experiment
+
+The first question was whether keeping the GPU active between bursts would speed up Inkling. With a 1500 MHz clock floor already in place, adding a CUDA keepalive raised generation by **6.95%** but reduced prompt throughput by **37.25%**. The estimated wait rose from **31.1 to 32.3 seconds**.
 
 ![Inkling throughput and GPU power with and without a background CUDA workload](comparison.svg)
 
 These are exploratory measurements from one Windows desktop. Each configuration has one benchmark invocation per model with five internal repetitions. The observed differences need independent reruns before making deployment recommendations.
 
-## Results
-
-PP measures prompt processing over 512 tokens. TG measures generation over 128 tokens. All rates are tokens/s. We requested 99 GPU layers for Qwen3.5-9B and 12 for Inkling-2-Mini (26.07B parameters).
+<details>
+<summary>Original A–J profiles and benchmark results in tokens/s</summary>
 
 | Run | Power mode | Force P2 | GPU range (MHz) | Qwen PP | Qwen TG | Inkling PP | Inkling TG |
 |---|---|---|---|---:|---:|---:|---:|
@@ -33,6 +88,22 @@ PP measures prompt processing over 512 tokens. TG measures generation over 128 t
 
 [Benchmark means and standard deviations](data/benchmarks.csv) · [GPU samples](data/telemetry.csv) · [Methods and replication](METHODS.md)
 
+</details>
+
+## Keepalive hypothesis
+
+**Did the keepalive help only when memory clocks fell between bursts?** We can follow the same three profiles across all experiments. C uses automatic clocks, E adds the graphics clock floor and J adds the keepalive to E.
+
+| Inkling series | C TG | E TG | J TG | C → E | E → J | Estimated seconds E → J |
+|---|---:|---:|---:|---:|---:|---:|
+| Original | 4.47 | 4.89 | 5.23 | +9.4% | +7.0% | 31.11 → 32.33 |
+| M1 | 4.799 | 5.660 | 5.629 | +17.9% | −0.5% | 27.52 → 33.25 |
+| M2 | 4.957 | 5.725 | 5.504 | +15.5% | −3.9% | 27.91 → 29.04 |
+
+The clock floor helped generation in all three series. The extra generation gain from J appeared only in the first. Even then, slower prompt processing outweighed it at this request length. **E finished ahead of J in every estimate.**
+
+One explanation is that the helper kept memory clocks high during generation. The extra heat could be a consequence of the extra work. A controlled fan-speed test with phase timestamps should help separate these effects. [Temperature and power evidence](M1-M2.md#what-the-temperatures-tell-us)
+
 ## Check the numbers
 
 Run from the repository root with Python 3.9 or later. The analysis uses only the standard library and works without a GPU.
@@ -41,7 +112,11 @@ Run from the repository root with Python 3.9 or later. The analysis uses only th
 python scripts/analyze.py
 ```
 
-The script recomputes throughput changes, average board power and memory clock distributions. It leaves all system settings untouched.
+For the original series, the script recomputes throughput changes, average board power and memory clock distributions. It leaves all system settings untouched.
+
+Run `python scripts/plot_inference.py` to check the M1/M2 estimates, mean power and peak temperatures against the CSVs and regenerate both charts.
+
+For [M1/M2](data/m1-m2-benchmarks.csv), each row contains five samples per phase. Estimate seconds as `512 / pp512 + 128 / tg128`. Compare the same profile using `100 × (M2 seconds / M1 seconds − 1)`. A negative change means less waiting. This estimate excludes loading and combines two separately timed workloads. The [telemetry](data/m1-m2-telemetry.csv) uses elapsed seconds per process. Whole-process means include startup.
 
 ## Scope
 
@@ -49,45 +124,41 @@ Independent community measurements using the stock NVIDIA driver. No model weigh
 
 ## Roadmap
 
-✅ Completed · ⚠️ Pending · ❌ Failed or unsupported on this system
-
-A check mark means the test ran successfully, regardless of whether performance improved.
-
 ### Test status
 
 | Status | Experiment | Outcome |
 |---|---|---|
-| ✅ | Stock baseline (A) | Measured Qwen and Inkling throughput. |
-| ✅ | Power management and CUDA Force P2 (B–D) | Compared three driver profiles against the baseline. |
-| ✅ | GPU clock floor (E) | Verified a 1500 MHz minimum in the recorded samples. |
-| ❌ | Direct VRAM clock lock | The driver rejected `nvidia-smi -lmc` on this RTX 2070 SUPER. |
-| ✅ | CUDA keepalive sweeps (H–I) | Completed 14 stages across two sweeps, including repeats. |
-| ✅ | GPU clock floor with keepalive (J) | Measured faster generation and slower prompt processing on Inkling. |
+| ✅ Complete | A–D · driver profiles | Compared power management and CUDA Force P2 on both models. |
+| ✅ Complete | E · graphics clock floor | Inkling generation improved over C in all three series. |
+| ❌ Unsupported | Direct VRAM clock lock | The driver rejected `nvidia-smi -lmc` on this card. |
+| ✅ Complete | H–I · keepalive sweeps | Ran 14 stages across two sweeps, including repeats. |
+| ✅ Complete | J · continuous keepalive | Original TG gain did not recur. E gave a shorter estimate every time. |
+| ✅ First pass | M1 and M2 · zero-offset inference | Ran A–E on both models and J on Inkling in each boot. |
+| Pending | Independent boots and phase-level logging | Quantify run-to-run variation and investigate M1-J. |
+| Pending | M3 and M4 · GPU overclocking | Compare offsets separately in stock and unlocked states. |
 
 ### Planned experiments
 
-1. ⚠️ **Repeat E and J.** Run E/J/J/E in separate processes with identical warm-up and timestamp each phase. Report variation between runs.
-2. ⚠️ **Measure time and energy per request.** Use fixed prompts and response lengths. Integrate GPU power over each request and compare against elapsed time.
-3. ⚠️ **Vary GPU offload.** Record the actual layer count and peak VRAM as well as the requested layer count.
-4. ⚠️ **Test a generation-only keepalive.** Compare it with both E and J to see whether prompt processing recovers.
-5. ⚠️ **GPU core and VRAM overclocking with MSI Afterburner.** The RTX 2070 SUPER has already been overclocked with Afterburner outside this benchmark series. Compare core-only, memory-only and combined offsets against the same zero-offset baseline. Record sustained clocks, throughput, power, hotspot temperature and stability.
-6. ⚠️ **NVIDIA GPU unlocker (nv-uefi-unlocker).** Document the tool version and verify which limits actually change on this card. Compare disabled and enabled runs at zero clock offsets with the same driver, model and GPU layer count. Report any stability issues alongside performance and power measurements.
+**Next up** · Repeat Inkling E and J. The unusually slow M1-J prompt result deserves a separate check before drawing conclusions about the unlock.
 
-The published runs used zero core and memory offsets with the unlocker disabled. Runs E and J set a GPU clock floor. Neither run measures an overclocking or unlocker gain.
+<details>
+<summary>Six experiments and the comparison protocol</summary>
 
-### ⚠️ Unlocker comparison protocol
 
-✅ **Prior measurement by Talgitian.** In [Discussion #197](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/197), I reported **56.06 FP16 TFLOPS** for a 4096 × 4096 matrix multiplication on my RTX 2070 SUPER at PCIe x16 with nv-uefi-unlocker v2.1.10. The earlier x8 run reached 55.63 TFLOPS. The [upstream project](https://github.com/physicsdolphin/nv-uefi-unlocker/blob/HEAD/README.en.md) cites this result alongside a [separate report by jurgensmokedayz-max](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/174).
+1. **Repeat Inkling E and J on M1 first.** Use E/J/J/E in fresh processes, then reverse the order. Run one block with automatic fans and one at 80%, alternating block order across boots. Match warm-up, starting temperature and offload. Record ambient temperature, fan RPM, hotspot, CPU load, background activity and helper start/stop times. Mark PP and TG boundaries and report memory clock distributions per phase. Repeat on M2.
+2. **Repeat the unlock comparison across boots.** Use M1/M2/M2/M1 with a fresh boot each time. Start with profile A, then repeat the same profile sequence. Record SM count, BAR1, loader status, PCIe link under load, driver, power limit and any crashes or display failures. Keep ambiguous boots separate. Report individual boot results and dispersion.
+3. **Measure real request time and energy.** Use fixed prompts and output lengths. Record time to first token, completion time and integrated GPU joules per request. Compare the measured times with the estimates above.
+4. **Vary Inkling offload.** Test layer counts around 12, recording actual placement, peak VRAM, host RAM and CPU utilization. Keep the same model hash and context length.
+5. **Run the keepalive during generation only.** Compare against E and continuous J. Check whether prompt throughput recovers and whether the helper reduces total request time.
+6. **Test GPU offsets.** Compare M3 against M1 and M4 against M2. Test core-only, memory-only and combined offsets separately. Record sustained clocks, power, hotspot, throughput, errors and stability. Retain a zero-offset control in each state.
 
-⚠️ **Matched comparison pending.** Both PCIe runs used the unlocker. To isolate its effect on tensor throughput and LLM inference, repeat the measurements with the unlocker off and on at the same PCIe link width.
+### Unlocker comparison protocol
 
-| Check | What to record |
-|---|---|
-| ⚠️ State verification | Record tool version and in-OS diagnostic status for each boot. Exclude ambiguous states from the paired comparison. |
-| ⚠️ Matched settings | Hold PCIe generation and width under load, driver, power limit, cooling and software builds constant. Use zero offsets, automatic clocks, the original driver profile and no keepalive. |
-| ⚠️ Compute | Repeat the same matrix workload at 2048 and 4096 with FP16 inputs. Record accumulation precision, verify outputs and include FP32 as a control. |
-| ⚠️ Inference | Repeat Qwen and Inkling with the settings in [Methods](METHODS.md). Report prompt and generation rates separately, alongside total request time. |
-| ⚠️ Repeatability | Use at least two independent boots per state in an off/on/on/off sequence. Keep warm-up and run order consistent. Report each boot separately, including crashes or display failures. |
+**Earlier synthetic tests.** In [Discussion #197](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/197), I reported **56.06 FP16 TFLOPS** for a 4096 × 4096 matrix multiplication on my RTX 2070 SUPER at PCIe x16 with nv-uefi-unlocker v2.1.10. The earlier x8 run reached 55.63 TFLOPS. The [upstream project](https://github.com/physicsdolphin/nv-uefi-unlocker/blob/HEAD/README.en.md) cites this result alongside a [separate report by jurgensmokedayz-max](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/174).
+
+Both earlier PCIe runs used the unlocker. The [Phase 3 report](https://github.com/physicsdolphin/nv-uefi-unlocker/discussions/358) covers the later RC5 work. This repository tracks whether those hardware changes affect local inference. For the next matched compute control, repeat 2048 and 4096 matrix workloads on each boot, record FP16 accumulation precision, verify outputs and include FP32. Report compute and inference separately.
+
+</details>
 
 ## Share a replication
 
@@ -99,3 +170,4 @@ The published runs used zero core and memory offsets with the unlocker disabled.
 - **Datasets, charts and documentation** · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 See [license scope and suggested attribution](LICENSE.md) for reuse details.
+
